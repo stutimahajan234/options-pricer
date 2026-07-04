@@ -1,9 +1,9 @@
 import numpy as np
 from scipy.stats import norm
 
-def black_scholes_price(SO, K, T, r, sigma, option_type="call") :
+def black_scholes_price(S0, K, T, r, sigma, option_type="call") :
     """
-    SO : Current stock Price
+    S0 : Current stock Price
     K : Strike Price
     T  : time to expiry (in years)
     r  : risk-free interest rate (annualized)
@@ -11,7 +11,7 @@ def black_scholes_price(SO, K, T, r, sigma, option_type="call") :
     option_type : "call" or "put"
 
     """
-    d1 = (np.log(SO/K) + (r + 0.5 * sigma**2) * T) / (sigma * np.sqrt(T))
+    d1 = (np.log(S0/K) + (r + 0.5 * sigma**2) * T) / (sigma * np.sqrt(T))
     d2 = d1 - sigma*np.sqrt(T)
 
     if option_type == "call":
