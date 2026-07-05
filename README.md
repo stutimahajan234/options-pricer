@@ -39,12 +39,12 @@ simulations are computationally expensive.
 | Monte Carlo (antithetic variates) | 10.4673 | ± 0.0648 |
 | Monte Carlo (control variate) | 10.4506 | ± 0.0000* |
 
-*The control variate result is a simplified, illustrative case — it uses
+*The control variate result is a simplified, illustrative case - it uses
 the same European option as its own control, which perfectly cancels the
 noise. In a more realistic setup (e.g. pricing a path-dependent option
 using a European option as the control), the variance reduction would be
 real but not perfect. This simplified version was chosen to clearly
-demonstrate the mechanism given project time constraints.
+demonstrate the mechanism.
 
 **Key takeaway:** antithetic variates reduced the standard error by about
 36% compared to baseline Monte Carlo, using the exact same number of
