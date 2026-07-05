@@ -46,6 +46,10 @@ def monte_carlo_price_antithetic(S0, K, T, r, sigma, n_sims, option_type="call",
 
     return price, std_error
 
+def monte_carlo_price_control_variate(S0, K, T, r, sigma, n_sims, option_type="call", seed=None):
+    S_T = simulate_terminal_prices(S0, T, r, sigma, n_sims, seed)
+    
+
 if __name__ == "__main__":
     S0, K, T, r, sigma = 100, 100, 1, 0.05, 0.2
     n_sims = 100_000
