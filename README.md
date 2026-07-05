@@ -1,23 +1,23 @@
-# Options Pricer — Black-Scholes & Monte Carlo with Variance Reduction
+# Options Pricer - Black-Scholes & Monte Carlo with Variance Reduction
 
-A Python project that prices European options two different ways — using the
-exact Black-Scholes formula, and using Monte Carlo simulation — and shows how
+A Python project that prices European options two different ways - using the
+exact Black-Scholes formula, and using Monte Carlo simulation - and shows how
 **variance reduction techniques** (antithetic variates and control variates)
 make Monte Carlo estimates more accurate without running more simulations.
 
 ## What this project does
 
-1. **Black-Scholes pricer** — calculates the exact theoretical price of a
+1. **Black-Scholes pricer** - calculates the exact theoretical price of a
    European call/put option using the closed-form formula.
-2. **Monte Carlo pricer** — simulates thousands of random stock price paths
+2. **Monte Carlo pricer** - simulates thousands of random stock price paths
    (using Geometric Brownian Motion) and estimates the option price from
    their average payoff.
-3. **Variance reduction** — improves the Monte Carlo estimate using:
+3. **Variance reduction** - improves the Monte Carlo estimate using:
    - **Antithetic variates**: pairs each random simulation with its mirror
      opposite, so extreme outcomes cancel out and the average settles faster.
    - **Control variates**: uses the known exact Black-Scholes price to
      correct the noise in the Monte Carlo estimate.
-4. **Convergence analysis** — plots how the Monte Carlo price and its
+4. **Convergence analysis** - plots how the Monte Carlo price and its
    uncertainty change as the number of simulations increases, and compares
    it against the Black-Scholes benchmark.
 
@@ -25,7 +25,7 @@ make Monte Carlo estimates more accurate without running more simulations.
 
 Monte Carlo simulation is powerful because it can price options that
 Black-Scholes can't handle (like path-dependent or American options), but
-it's noisy — you need a lot of simulations to get a precise answer.
+it's noisy - you need a lot of simulations to get a precise answer.
 Variance reduction techniques let you get a more reliable estimate
 **without** paying for extra simulations, which matters a lot when
 simulations are computationally expensive.
@@ -34,7 +34,7 @@ simulations are computationally expensive.
 
 | Method | Price | 95% Confidence Interval | 
 |---|---|---|
-| Black-Scholes (exact) | 10.4506 | — |
+| Black-Scholes (exact) | 10.4506 | - |
 | Monte Carlo (baseline) | 10.4205 | ± 0.1013 |
 | Monte Carlo (antithetic variates) | 10.4673 | ± 0.0648 |
 | Monte Carlo (control variate) | 10.4506 | ± 0.0000* |
