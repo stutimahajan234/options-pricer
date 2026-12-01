@@ -58,11 +58,18 @@ evaluations per method, seed = 42.
 ## Project structure
 
 ```
-options_pricer/
-├── black_scholes.py         # Exact Black-Scholes pricing formula
-├── monte_carlo.py           # Monte Carlo pricer + variance reduction methods
-├── convergence_analysis.py  # Generates convergence plots
-├── requirements.txt         # Python dependencies
+options-pricer/
+├── pricer/
+│   ├── __init__.py          # public API
+│   ├── black_scholes.py     # exact Black-Scholes pricing formula
+│   ├── monte_carlo.py       # baseline, antithetic and control-variate MC
+│   ├── payoffs.py           # option payoff functions
+│   └── validation.py        # shared input checks
+├── tests/                   # pytest suite
+├── examples/
+│   └── convergence_analysis.py   # generates the convergence plot
+├── pyproject.toml
+├── requirements.txt
 └── README.md
 ```
 
@@ -74,28 +81,39 @@ options_pricer/
    cd options-pricer
    ```
 
-2. Set up a virtual environment and install dependencies:
+2. Set up a virtual environment and install the package with test tools:
    ```bash
    python3 -m venv venv
    source venv/bin/activate
-   pip install -r requirements.txt
+   pip install -e ".[dev]"
    ```
 
-3. Run the Black-Scholes pricer:
+3. Run the Monte Carlo comparison (baseline, antithetic, control variate):
    ```bash
-   python3 black_scholes.py
+   python3 -m pricer
    ```
 
-4. Run the Monte Carlo pricer (baseline, antithetic, and control variate
-   comparisons):
+4. Generate the convergence plot:
    ```bash
-   python3 monte_carlo.py
+   python3 examples/convergence_analysis.py
    ```
 
-5. Generate the convergence plot:
+5. Run the tests:
    ```bash
-   python3 convergence_analysis.py
+   pytest
    ```
+
+## Testing
+
+The test suite checks that:
+- Black-Scholes matches known reference prices and satisfies put-call parity
+  across a grid of parameters.
+- Every Monte Carlo method lands within 4 standard errors of the exact price
+  for both calls and puts.
+- Variance reduction holds: control variate SE < antithetic SE < baseline SE.
+- Reported standard errors match the empirical spread of estimates across 1000
+  independent seeds, so the error bars are honest.
+- Results are reproducible for a fixed seed, and invalid inputs raise errors.
 
 ## Concepts used
 
