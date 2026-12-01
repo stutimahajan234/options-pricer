@@ -1,16 +1,17 @@
 import numpy as np
-from black_scholes import black_scholes_price
+
+from .black_scholes import black_scholes_price
+from .payoffs import payoff
+from .validation import validate_inputs
 
 
-def _payoff(S_T, K, option_type):
-    if option_type == "call":
-        return np.maximum(S_T - K, 0.0)
-    elif option_type == "put":
-        return np.maximum(K - S_T, 0.0)
-    raise ValueError("option_type must be 'call' or 'put'")
+def _check_n_sims(n_sims, minimum):
+    if n_sims < minimum:
+        raise ValueError(f"n_sims must be at least {minimum}, got {n_sims}")
 
 
 def simulate_terminal_prices(S0, T, r, sigma, n_sims, seed=None):
+    """Exact GBM terminal prices under the risk-neutral measure."""
     rng = np.random.default_rng(seed)
     Z = rng.standard_normal(n_sims)
     return S0 * np.exp((r - 0.5 * sigma**2) * T + sigma * np.sqrt(T) * Z)
@@ -18,11 +19,14 @@ def simulate_terminal_prices(S0, T, r, sigma, n_sims, seed=None):
 
 def monte_carlo_price(S0, K, T, r, sigma, n_sims, option_type="call", seed=None):
     """Plain Monte Carlo. Returns (price, standard_error)."""
+    validate_inputs(S0, K, T, r, sigma, option_type)
+    _check_n_sims(n_sims, 2)
+
     S_T = simulate_terminal_prices(S0, T, r, sigma, n_sims, seed)
-    disc_payoffs = np.exp(-r * T) * _payoff(S_T, K, option_type)
+    disc_payoffs = np.exp(-r * T) * payoff(S_T, K, option_type)
 
     price = np.mean(disc_payoffs)
-    std_error = np.std(disc_payoffs, ddof=1) / np.sqrt(n_sims)  # FIX: discount was exp(+rT)
+    std_error = np.std(disc_payoffs, ddof=1) / np.sqrt(n_sims)
     return price, std_error
 
 
@@ -32,6 +36,9 @@ def monte_carlo_price_antithetic(S0, K, T, r, sigma, n_sims, option_type="call",
     n_sims is the total number of payoff evaluations (n_sims // 2 pairs),
     so the cost matches the other methods.
     """
+    validate_inputs(S0, K, T, r, sigma, option_type)
+    _check_n_sims(n_sims, 4)
+
     rng = np.random.default_rng(seed)
     half_n = n_sims // 2
     Z = rng.standard_normal(half_n)
@@ -41,7 +48,7 @@ def monte_carlo_price_antithetic(S0, K, T, r, sigma, n_sims, option_type="call",
     S_T_1 = S0 * np.exp(drift + vol * Z)
     S_T_2 = S0 * np.exp(drift - vol * Z)
 
-    paired = 0.5 * (_payoff(S_T_1, K, option_type) + _payoff(S_T_2, K, option_type))
+    paired = 0.5 * (payoff(S_T_1, K, option_type) + payoff(S_T_2, K, option_type))
     disc_paired = np.exp(-r * T) * paired
 
     price = np.mean(disc_paired)
@@ -58,8 +65,11 @@ def monte_carlo_price_control_variate(S0, K, T, r, sigma, n_sims, option_type="c
     coefficient Cov(Y, C) / Var(C), estimated from the same sample (this adds a
     negligible O(1/n) bias). Returns (price, standard_error).
     """
+    validate_inputs(S0, K, T, r, sigma, option_type)
+    _check_n_sims(n_sims, 2)
+
     S_T = simulate_terminal_prices(S0, T, r, sigma, n_sims, seed)
-    Y = np.exp(-r * T) * _payoff(S_T, K, option_type)
+    Y = np.exp(-r * T) * payoff(S_T, K, option_type)
     C = np.exp(-r * T) * S_T
 
     cov = np.cov(Y, C, ddof=1)
@@ -71,7 +81,7 @@ def monte_carlo_price_control_variate(S0, K, T, r, sigma, n_sims, option_type="c
     return price, std_error
 
 
-if __name__ == "__main__":
+def main():
     S0, K, T, r, sigma = 100, 100, 1, 0.05, 0.2
     n_sims = 100_000
     option_type = "call"
@@ -92,3 +102,7 @@ if __name__ == "__main__":
             base_se = se
         vrf = (base_se / se) ** 2
         print(f"{name:<17}{price:>9.4f}{1.96 * se:>13.4f}{se:>10.5f}{vrf:>14.2f}x")
+
+
+if __name__ == "__main__":
+    main()
