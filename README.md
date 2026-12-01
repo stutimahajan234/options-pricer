@@ -1,93 +1,114 @@
-# IE 643 Programming Challenge
+# Options Pricer - Black-Scholes & Monte Carlo with Variance Reduction
 
-- **Roll No.:** 24B0067
-- **Name:** Stuti Mahajan
-- **Kaggle username:** `<gourimahajan>`
-- **Best leaderboard score:** 0.6562553 (final submission)
+A Python project that prices European options two different ways - using the
+exact Black-Scholes formula, and using Monte Carlo simulation - and shows how
+**variance reduction techniques** (antithetic variates and control variates)
+make Monte Carlo estimates more accurate without running more simulations.
 
-## 1. What this folder contains
+## What this project does
+
+1. **Black-Scholes pricer** - calculates the exact theoretical price of a
+   European call/put option using the closed-form formula.
+2. **Monte Carlo pricer** - simulates thousands of random stock price paths
+   (using Geometric Brownian Motion) and estimates the option price from
+   their average payoff.
+3. **Variance reduction** - improves the Monte Carlo estimate using:
+   - **Antithetic variates**: pairs each random simulation with its mirror
+     opposite, so extreme outcomes cancel out and the average settles faster.
+   - **Control variates**: corrects the payoff estimate using the discounted
+     stock price, whose true expected value (S0) is known exactly.
+4. **Convergence analysis** - plots how the Monte Carlo price and its
+   uncertainty change as the number of simulations increases, and compares
+   it against the Black-Scholes benchmark.
+
+## Why this matters
+
+Monte Carlo simulation is powerful because it can price options that
+Black-Scholes can't handle (like path-dependent or American options), but
+it's noisy - you need a lot of simulations to get a precise answer.
+Variance reduction techniques let you get a more reliable estimate
+**without** paying for extra simulations, which matters a lot when
+simulations are computationally expensive.
+
+## Results
+
+European call, S0 = 100, K = 100, T = 1, r = 5%, sigma = 20%, 100,000 payoff
+evaluations per method, seed = 42.
+
+| Method | Price | 95% CI (+/-) | Std. error | Variance reduction |
+|---|---|---|---|---|
+| Black-Scholes (exact) | 10.4506 | - | - | - |
+| Monte Carlo (baseline) | 10.4205 | 0.0917 | 0.04677 | 1.00x |
+| Monte Carlo (antithetic) | 10.4673 | 0.0648 | 0.03308 | 2.00x |
+| Monte Carlo (control variate) | 10.4668 | 0.0350 | 0.01788 | 6.85x |
+
+*Variance reduction = (baseline SE / method SE)^2. Reproduce with
+`python3 monte_carlo.py`.*
+
+**Key takeaways**
+- Antithetic variates cut the standard error by about 29% (2x variance
+  reduction) at the same number of payoff evaluations.
+- The control variate uses the discounted terminal stock price, whose
+  expectation under the risk-neutral measure is exactly S0, with the
+  variance-minimising coefficient beta = Cov(Y, C) / Var(C). It cuts the
+  standard error by about 62% (about 6.9x variance reduction).
+- Over 300 independent seeds, the reported standard errors matched the
+  empirical spread of the estimates, so the error bars are honest.
+
+## Project structure
 
 ```
-24B0067_IE643_Programming_Challenge/
-├── readme.md                      
-├── report.pdf                    
-├── requirements.txt              
-├── code/
-│   └── final_pipeline_1.py          
-├── checkpoints/                  
-├── submission.csv         
+options_pricer/
+├── black_scholes.py         # Exact Black-Scholes pricing formula
+├── monte_carlo.py           # Monte Carlo pricer + variance reduction methods
+├── convergence_analysis.py  # Generates convergence plots
+├── requirements.txt         # Python dependencies
+└── README.md
 ```
 
-## 2. The approach in short
+## How to run it
 
-1. Use only the **1284 labeled** training rows. The 792 unlabeled rows were tried (pseudo-labeling) and did not help. The supplementary data was studied but is not used in the final model (it exists only for training samples).
-2. Standardize the 768 features (scaler fitted on the training part of each fold only).
-3. Train a small **MLP**: 768 → 512 → 256 → 11, with BatchNorm, ReLU and Dropout (0.3).
-4. Loss: cross-entropy with **label smoothing (0.1)** and **class weights** (weight = 1 / class count, so rare classes count more).
-5. Training: AdamW, 60 epochs, cosine learning-rate schedule, a little random noise added to the inputs (helps with deformed samples).
-6. Train **15 models** (3 random seeds × 5 stratified folds) and average their predicted probabilities.
-7. Final small step: divide the averaged probabilities by `class_frequency ** 0.5`, then take the largest, which gives rare classes a bit more chance.
+1. Clone this repo and move into the folder:
+   ```bash
+   git clone https://github.com/stutimahajan234/options-pricer.git
+   cd options-pricer
+   ```
 
+2. Set up a virtual environment and install dependencies:
+   ```bash
+   python3 -m venv venv
+   source venv/bin/activate
+   pip install -r requirements.txt
+   ```
 
-## 3. How to run (in this order)
+3. Run the Black-Scholes pricer:
+   ```bash
+   python3 black_scholes.py
+   ```
 
-### Step 0: install
-Python 3.9 or newer, then:
-```
-pip install -r requirements.txt
-```
-(numpy, pandas, scikit-learn, torch). A GPU is not needed, the script runs on CPU in a few minutes.
+4. Run the Monte Carlo pricer (baseline, antithetic, and control variate
+   comparisons):
+   ```bash
+   python3 monte_carlo.py
+   ```
 
-### Step 1: put the data in a folder
-Put the competition files `Train_Data.csv` and `Test_Data.csv` in one folder, for example `data/`.
-(`Supplementary_Data.csv` is not needed: the final model does not use it.)
+5. Generate the convergence plot:
+   ```bash
+   python3 convergence_analysis.py
+   ```
 
-### Step 2: run the final pipeline (data processing + training + checkpoints + submission, all in one script)
-```
-python code/final_pipeline.py --data_dir data --out_dir final_run
-```
-On Google Colab (after mounting Drive):
-```
-!python final_pipeline.py --data_dir "/content/drive/MyDrive/IE643_Challenge/data" --out_dir "/content/drive/MyDrive/IE643_Challenge/final_run"
-```
-The script does these things in order :
-data loading and pre-processing → model and loss definition → training of 15 models → saving checkpoints → validation scores → test prediction and `submission.csv`.
+## Concepts used
 
-### Step 3: collect the results
-The script writes into `final_run/`:
-- `submission.csv`: the predictions (`ID,Label`, 490 rows, integer labels)
-- `checkpoints/`: the 15 trained models (`mlp_seed{S}_fold{K}.pt`) and their scalers (`scaler_seed{S}_fold{K}.pkl`)
-- `oof_probs.npy`, `test_probs.npy`: averaged probabilities (validation and test)
+- Geometric Brownian Motion (GBM) for simulating stock prices
+- Risk-neutral pricing
+- Black-Scholes formula (d1, d2, cumulative normal distribution)
+- Monte Carlo simulation and standard error
+- Variance reduction: antithetic variates and control variates (with
+  optimal coefficient)
 
-It also prints cross-validation scores, which should be close to:
+## Possible extensions
 
-| | Accuracy | Balanced accuracy |
-|---|---|---|
-| Without the class-balance step | about 0.78 | about 0.70 |
-| With the class-balance step (final) | about 0.73 | about 0.70 |
-
-### How to get predictions from the saved checkpoints without retraining
-Each model `mlp_seedS_foldK.pt` is the `state_dict` of the `MLP` class in `final_pipeline.py`, and `scaler_seedS_foldK.pkl` is the matching `StandardScaler`. To predict: scale the test features with the scaler, run the model in `eval()` mode, take the softmax, average over all 15 models, divide by `class_frequency ** 0.5` and take the largest. 
-
-### Settings you can change
-`--seeds 0 1 2` (random seeds) and `--adjust_power 0.5` (use `0` to switch the last step off).
-
-## 4. The experiments
-
-The experiments that led to the final model (baseline, pseudo-labeling, first ensemble, class-weight sweep, class-balance sweep) were run in Colab. It is not needed to reproduce the final result. The data checks and the supplementary-data experiments were quick scikit-learn runs.
-
-## 5. Results
-
-| Version | What changed | Kaggle score |
-|---|---|---|
-| v1 | 15-model ensemble, class weights 1/√count | 0.5942176 |
-| v3 | class weights 1/count | 0.6404621 |
-| **v4 (final)** | v3 + class-balance step (a = 0.5) | **0.6562553** |
-| extra check | same, but a = 0.4 | 0.6562553 |
-| extra check | same, but a = 0.6 | 0.6411704 |
-
-## 6. Reproducibility notes
-
-- Random seeds are fixed (0, 1, 2), so a rerun gives almost the same numbers (a rerun on Colab CPU gave the same CV scores and the same test class counts).
-- Small differences can still appear on another machine or another PyTorch version, so a few test predictions may change.
-- `submission.csv` is the exact file that gave the 0.6562553 score.
+- Price path-dependent options (e.g. an arithmetic Asian option), using the
+  closed-form geometric Asian option as the control variate.
+- Add Greeks (Delta, Vega, Theta) via finite-difference approximation.
+- Add American option pricing using a binomial tree model.
