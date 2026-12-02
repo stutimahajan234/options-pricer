@@ -85,6 +85,29 @@ seed = 42 (reproduce with `python3 examples/greeks_comparison.py`):
 - Units are raw partial derivatives: vega is per 1.00 of volatility, theta is
   per year, rho is per 1.00 of rate.
 
+## Implied volatility
+
+`pricer.implied_volatility(price, S0, K, T, r, option_type)` inverts
+Black-Scholes to find the volatility that reproduces a market price.
+
+- **Safeguarded Newton-Raphson.** Newton steps use vega for quadratic
+  convergence. Because the price is strictly increasing in sigma, the solver
+  also keeps a shrinking bracket around the root and falls back to a bisection
+  step whenever vega is tiny (deep in/out of the money, short expiry) or a
+  Newton step would leave the bracket. It cannot diverge.
+- **No-arbitrage checks.** Prices at or beyond the intrinsic/upper bounds, or
+  non-finite prices, raise a clear `ValueError` instead of returning nonsense.
+- **Tested on a wide grid.** 952 quotable cases (volatility 2%-300%, strikes
+  50%-200% of spot, expiries 1 week-3 years, calls and puts, two rates): every
+  one converged and repriced to within 1e-12 of the input price. Newton took
+  7.1 iterations on average (max 26) against 39.1 for pure bisection, about
+  5.5x fewer. Reproduce with `python3 examples/implied_vol_demo.py` and
+  `pytest tests/test_implied_vol.py`.
+- **Known limit.** Where vega is very small (for example a 1-week deep
+  in-the-money option) the price barely depends on volatility, so the recovered
+  sigma is only as accurate as the price (error up to ~3e-5 in the worst grid
+  case), even though it reprices to machine precision.
+
 ## Project structure
 
 ```
@@ -94,13 +117,15 @@ options-pricer/
 │   ├── black_scholes.py     # exact Black-Scholes pricing formula
 │   ├── monte_carlo.py       # baseline, antithetic and control-variate MC
 │   ├── greeks.py            # analytical Black-Scholes Greeks
+│   ├── implied_vol.py       # safeguarded Newton implied volatility solver
 │   ├── mc_greeks.py         # pathwise, likelihood-ratio and finite-difference Greeks
 │   ├── payoffs.py           # option payoff functions
 │   └── validation.py        # shared input checks
 ├── tests/                   # pytest suite
 ├── examples/
 │   ├── convergence_analysis.py   # generates the convergence plot
-│   └── greeks_comparison.py      # analytical vs Monte Carlo Greeks table
+│   ├── greeks_comparison.py      # analytical vs Monte Carlo Greeks table
+│   └── implied_vol_demo.py       # implied vol round trip and solver comparison
 ├── pyproject.toml
 ├── requirements.txt
 └── README.md
@@ -151,6 +176,9 @@ The test suite checks that:
   vega, theta and rho.
 - Every Monte Carlo Greek from every method lands within 4 standard errors of
   the analytical value, for both calls and puts.
+- Implied volatility round-trips (price -> vol -> price) across a 952-case grid,
+  agrees for calls and puts under put-call parity, and rejects prices outside
+  no-arbitrage bounds; Newton needs at least 3x fewer iterations than bisection.
 - Results are reproducible for a fixed seed, and invalid inputs raise errors.
 
 ## Concepts used
