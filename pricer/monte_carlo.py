@@ -1,6 +1,7 @@
 import numpy as np
 
 from .black_scholes import black_scholes_price
+from .estimators import control_variate_adjust
 from .payoffs import payoff
 from .validation import validate_inputs
 
@@ -78,6 +79,36 @@ def monte_carlo_price_control_variate(S0, K, T, r, sigma, n_sims, option_type="c
     Y_cv = Y - beta * (C - S0)
     price = np.mean(Y_cv)
     std_error = np.std(Y_cv, ddof=1) / np.sqrt(n_sims)
+    return price, std_error
+
+
+def monte_carlo_price_antithetic_control_variate(S0, K, T, r, sigma, n_sims, option_type="call", seed=None):
+    """Antithetic variates and the stock-price control variate together.
+
+    Each normal Z is paired with -Z; the pair-averaged payoff is then corrected
+    with the pair-averaged discounted stock price (mean S0). n_sims is the total
+    number of payoff evaluations; the standard error is taken over the
+    n_sims // 2 independent pairs. Returns (price, standard_error).
+    """
+    validate_inputs(S0, K, T, r, sigma, option_type)
+    _check_n_sims(n_sims, 4)
+
+    rng = np.random.default_rng(seed)
+    half_n = n_sims // 2
+    Z = rng.standard_normal(half_n)
+
+    drift = (r - 0.5 * sigma**2) * T
+    vol = sigma * np.sqrt(T)
+    S_T_1 = S0 * np.exp(drift + vol * Z)
+    S_T_2 = S0 * np.exp(drift - vol * Z)
+
+    disc = np.exp(-r * T)
+    Y = disc * 0.5 * (payoff(S_T_1, K, option_type) + payoff(S_T_2, K, option_type))
+    C = disc * 0.5 * (S_T_1 + S_T_2)
+
+    Y_cv = control_variate_adjust(Y, C, S0)
+    price = np.mean(Y_cv)
+    std_error = np.std(Y_cv, ddof=1) / np.sqrt(half_n)
     return price, std_error
 
 

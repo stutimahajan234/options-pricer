@@ -6,6 +6,12 @@ from .barrier import (
     barrier_price_continuous,
     barrier_price_mc,
 )
+from .analysis import (
+    convergence_study,
+    fit_loglog_slope,
+    standard_products,
+    variance_study,
+)
 from .black_scholes import black_scholes_price
 from .greeks import bs_greeks
 from .implied_vol import implied_volatility
@@ -13,6 +19,7 @@ from .mc_greeks import monte_carlo_greeks
 from .monte_carlo import (
     monte_carlo_price,
     monte_carlo_price_antithetic,
+    monte_carlo_price_antithetic_control_variate,
     monte_carlo_price_control_variate,
     simulate_terminal_prices,
 )
@@ -27,10 +34,15 @@ __all__ = [
     "geometric_asian_price",
     "simulate_gbm_paths",
     "bs_greeks",
+    "convergence_study",
+    "fit_loglog_slope",
+    "standard_products",
+    "variance_study",
     "implied_volatility",
     "monte_carlo_greeks",
     "monte_carlo_price",
     "monte_carlo_price_antithetic",
+    "monte_carlo_price_antithetic_control_variate",
     "monte_carlo_price_control_variate",
     "simulate_terminal_prices",
 ]
