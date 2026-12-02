@@ -5,11 +5,17 @@ from pricer import (
     black_scholes_price,
     monte_carlo_price,
     monte_carlo_price_antithetic,
+    monte_carlo_price_antithetic_control_variate,
     monte_carlo_price_control_variate,
 )
 
 BASE = dict(S0=100, K=100, T=1, r=0.05, sigma=0.2)
-METHODS = [monte_carlo_price, monte_carlo_price_antithetic, monte_carlo_price_control_variate]
+METHODS = [
+    monte_carlo_price,
+    monte_carlo_price_antithetic,
+    monte_carlo_price_control_variate,
+    monte_carlo_price_antithetic_control_variate,
+]
 
 
 @pytest.mark.parametrize("fn", METHODS)
@@ -60,3 +66,11 @@ def test_invalid_inputs_raise(fn):
         fn(**BASE, n_sims=1)
     with pytest.raises(ValueError):
         fn(**BASE, n_sims=1000, option_type="straddle")
+
+
+def test_combined_estimator_beats_each_technique_alone():
+    n = 100_000
+    _, se_anti = monte_carlo_price_antithetic(**BASE, n_sims=n, seed=42)
+    _, se_cv = monte_carlo_price_control_variate(**BASE, n_sims=n, seed=42)
+    _, se_both = monte_carlo_price_antithetic_control_variate(**BASE, n_sims=n, seed=42)
+    assert se_both < se_cv < se_anti
