@@ -1,6 +1,8 @@
 """Options pricer: Black-Scholes and Monte Carlo with variance reduction."""
 
 from .black_scholes import black_scholes_price
+from .greeks import bs_greeks
+from .mc_greeks import monte_carlo_greeks
 from .monte_carlo import (
     monte_carlo_price,
     monte_carlo_price_antithetic,
@@ -10,6 +12,8 @@ from .monte_carlo import (
 
 __all__ = [
     "black_scholes_price",
+    "bs_greeks",
+    "monte_carlo_greeks",
     "monte_carlo_price",
     "monte_carlo_price_antithetic",
     "monte_carlo_price_control_variate",
