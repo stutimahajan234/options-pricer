@@ -2,7 +2,7 @@
 import numpy as np
 
 
-def simulate_gbm_paths(S0, T, r, sigma, n_steps, n_paths, seed=None, antithetic=False):
+def simulate_gbm_paths(S0, T, r, sigma, n_steps, n_paths, seed=None, antithetic=False, q=0.0):
     """Simulate GBM paths with exact log-steps on an equally spaced grid.
 
     Returns an array of shape (n_paths, n_steps) holding the price at the
@@ -10,6 +10,8 @@ def simulate_gbm_paths(S0, T, r, sigma, n_steps, n_paths, seed=None, antithetic=
     included). With antithetic=True the second half of the rows reuses the
     negated normals of the first half, so n_paths must be even and row i pairs
     with row i + n_paths // 2.
+
+    q is a continuous dividend yield (drift becomes r - q - sigma^2 / 2).
 
     Memory use is n_paths * n_steps floats.
     """
@@ -30,5 +32,5 @@ def simulate_gbm_paths(S0, T, r, sigma, n_steps, n_paths, seed=None, antithetic=
     else:
         Z = rng.standard_normal((n_paths, n_steps))
 
-    log_steps = (r - 0.5 * sigma**2) * dt + sigma * np.sqrt(dt) * Z
+    log_steps = (r - q - 0.5 * sigma**2) * dt + sigma * np.sqrt(dt) * Z
     return S0 * np.exp(np.cumsum(log_steps, axis=1))

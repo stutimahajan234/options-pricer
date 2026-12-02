@@ -46,3 +46,25 @@ def test_invalid_numeric_inputs_raise(bad):
 def test_invalid_option_type_raises():
     with pytest.raises(ValueError):
         black_scholes_price(**BASE, option_type="straddle")
+
+
+def test_zero_dividend_yield_is_the_default():
+    for option_type in ("call", "put"):
+        assert black_scholes_price(**BASE, option_type=option_type, q=0.0) == black_scholes_price(
+            **BASE, option_type=option_type
+        )
+
+
+@pytest.mark.parametrize("q", [0.01, 0.04, 0.1])
+def test_put_call_parity_with_dividend_yield(q):
+    call = black_scholes_price(**BASE, option_type="call", q=q)
+    put = black_scholes_price(**BASE, option_type="put", q=q)
+    parity = BASE["S0"] * np.exp(-q * BASE["T"]) - BASE["K"] * np.exp(-BASE["r"] * BASE["T"])
+    assert call - put == pytest.approx(parity, abs=1e-10)
+
+
+def test_dividend_yield_lowers_calls_and_raises_puts():
+    call = [black_scholes_price(**BASE, option_type="call", q=q) for q in (0.0, 0.03, 0.08)]
+    put = [black_scholes_price(**BASE, option_type="put", q=q) for q in (0.0, 0.03, 0.08)]
+    assert call == sorted(call, reverse=True)
+    assert put == sorted(put)

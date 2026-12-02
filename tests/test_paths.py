@@ -60,3 +60,18 @@ def test_invalid_inputs_raise(bad):
 def test_antithetic_requires_even_path_count():
     with pytest.raises(ValueError):
         simulate_gbm_paths(**BASE, n_steps=4, n_paths=11, antithetic=True)
+
+
+def test_dividend_yield_changes_the_forward():
+    q = 0.03
+    paths = simulate_gbm_paths(**BASE, n_steps=10, n_paths=200_000, seed=9, q=q)
+    t = BASE["T"]
+    adjusted = np.exp(-(BASE["r"] - q) * t) * paths[:, -1]
+    se = adjusted.std(ddof=1) / np.sqrt(len(adjusted))
+    assert abs(adjusted.mean() - BASE["S0"]) < 4 * se
+
+
+def test_zero_yield_leaves_paths_unchanged():
+    a = simulate_gbm_paths(**BASE, n_steps=5, n_paths=100, seed=11)
+    b = simulate_gbm_paths(**BASE, n_steps=5, n_paths=100, seed=11, q=0.0)
+    assert np.array_equal(a, b)
