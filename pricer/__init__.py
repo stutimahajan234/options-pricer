@@ -6,6 +6,7 @@ from .barrier import (
     barrier_price_continuous,
     barrier_price_mc,
 )
+from .american import binomial_price, lsm_american_price
 from .analysis import (
     convergence_study,
     fit_loglog_slope,
@@ -27,11 +28,13 @@ from .paths import simulate_gbm_paths
 
 __all__ = [
     "asian_price_mc",
+    "binomial_price",
     "barrier_price_bgk",
     "barrier_price_continuous",
     "barrier_price_mc",
     "black_scholes_price",
     "geometric_asian_price",
+    "lsm_american_price",
     "simulate_gbm_paths",
     "bs_greeks",
     "convergence_study",

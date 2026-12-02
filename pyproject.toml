@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "options-pricer"
-version = "0.6.0"
+version = "0.7.0"
 description = "Black-Scholes and Monte Carlo option pricing with variance reduction"
 readme = "README.md"
 requires-python = ">=3.9"
