@@ -20,6 +20,13 @@ make Monte Carlo estimates more accurate without running more simulations.
 4. **Convergence analysis** - plots how the Monte Carlo price and its
    uncertainty change as the number of simulations increases, and compares
    it against the Black-Scholes benchmark.
+5. **Greeks** - analytical delta, gamma, vega, theta and rho, plus Monte Carlo
+   estimators (pathwise, likelihood ratio, finite differences).
+6. **Implied volatility** - a safeguarded Newton-Raphson solver with
+   no-arbitrage checks.
+7. **Path-dependent options** - multi-step GBM paths, arithmetic Asian options
+   (with a geometric-Asian control variate) and barrier options (with a
+   discrete-monitoring correction).
 
 ## Why this matters
 
@@ -108,6 +115,67 @@ Black-Scholes to find the volatility that reproduces a market price.
   sigma is only as accurate as the price (error up to ~3e-5 in the worst grid
   case), even though it reprices to machine precision.
 
+## Path-dependent options
+
+`pricer.simulate_gbm_paths` generates multi-step GBM paths (exact log-steps,
+seeded, optional antithetic pairing). Two path-dependent products are built on
+it, both with discrete monitoring dates t_i = i * T / n.
+
+### Arithmetic Asian option
+
+The arithmetic average has no closed form, so it is priced by Monte Carlo.
+The **geometric** average does have one (`pricer.geometric_asian_price`), and
+since the two averages are almost perfectly correlated, the geometric payoff is
+an excellent control variate.
+
+Call, S0 = K = 100, T = 1, r = 5%, sigma = 20%, 50 monitoring dates, 100,000
+paths, seed 42 (reproduce with `python3 examples/exotics_demo.py`):
+
+| Method | Price | Std. error | Variance reduction |
+|---|---|---|---|
+| Plain MC | 5.8825 | 0.02564 | 1.0x |
+| Antithetic | 5.8346 | 0.01761 | 2.1x |
+| Control variate (geometric Asian) | 5.8584 | 0.00070 | 1327x |
+| Antithetic + control variate | 5.8581 | 0.00074 | 1196x |
+
+- The control variate cuts the standard error by a factor of about 36 at no
+  extra simulation cost.
+- Combining it with antithetic pairing does not help here: pairing halves the
+  number of independent samples, and the control variate has already removed
+  almost all the variance.
+- Sanity bounds hold: geometric Asian (5.641) < arithmetic Asian (5.858) <
+  European call (10.451).
+
+### Barrier options
+
+Knock-in and knock-out options, up and down barriers, calls and puts (zero
+rebate). Three prices are provided:
+- `barrier_price_continuous`: Reiner-Rubinstein closed form, continuous
+  monitoring.
+- `barrier_price_bgk`: the same closed form with the Broadie-Glasserman-Kou
+  barrier shift, H * exp(+/- 0.5826 * sigma * sqrt(dt)), an approximation for
+  discrete monitoring.
+- `barrier_price_mc`: Monte Carlo with discrete monitoring, with optional
+  antithetic and control-variate (vanilla payoff) variance reduction.
+
+Down-and-out call, S0 = K = 100, H = 90, T = 1, r = 5%, sigma = 20%, weekly
+monitoring (52 dates), 100,000 paths, seed 42:
+
+| Price | Value |
+|---|---|
+| European call (no barrier) | 10.4506 |
+| Closed form, continuous monitoring | 8.6655 |
+| Closed form, BGK-adjusted (discrete) | 9.1736 |
+| Monte Carlo, discrete, plain | 9.2374 (se 0.0467) |
+| Monte Carlo, discrete, control variate | 9.1726 (se 0.0150) |
+
+- Monitoring frequency matters: the continuous formula understates this
+  weekly-monitored knock-out by about 0.51 (5.5%), because continuous
+  monitoring knocks the option out more often. The BGK shift closes the gap.
+- The control variate gives a 9.7x variance reduction on the barrier payoff.
+- All eight type/option combinations, with strikes on both sides of the
+  barrier, agree between the Monte Carlo and BGK prices.
+
 ## Project structure
 
 ```
@@ -117,6 +185,10 @@ options-pricer/
 │   ├── black_scholes.py     # exact Black-Scholes pricing formula
 │   ├── monte_carlo.py       # baseline, antithetic and control-variate MC
 │   ├── greeks.py            # analytical Black-Scholes Greeks
+│   ├── paths.py             # multi-step GBM path simulation
+│   ├── asian.py             # geometric (closed form) and arithmetic (MC) Asian options
+│   ├── barrier.py           # barrier options: closed form, BGK shift, Monte Carlo
+│   ├── estimators.py        # shared SE / antithetic / control-variate helpers
 │   ├── implied_vol.py       # safeguarded Newton implied volatility solver
 │   ├── mc_greeks.py         # pathwise, likelihood-ratio and finite-difference Greeks
 │   ├── payoffs.py           # option payoff functions
@@ -125,7 +197,8 @@ options-pricer/
 ├── examples/
 │   ├── convergence_analysis.py   # generates the convergence plot
 │   ├── greeks_comparison.py      # analytical vs Monte Carlo Greeks table
-│   └── implied_vol_demo.py       # implied vol round trip and solver comparison
+│   ├── implied_vol_demo.py       # implied vol round trip and solver comparison
+│   └── exotics_demo.py           # Asian and barrier option tables
 ├── pyproject.toml
 ├── requirements.txt
 └── README.md
@@ -179,6 +252,16 @@ The test suite checks that:
 - Implied volatility round-trips (price -> vol -> price) across a 952-case grid,
   agrees for calls and puts under put-call parity, and rejects prices outside
   no-arbitrage bounds; Newton needs at least 3x fewer iterations than bisection.
+- GBM paths are martingales after discounting, have the right log-return mean
+  and variance, and antithetic rows mirror each other exactly.
+- The geometric Asian closed form matches an independent brute-force
+  simulation (and reduces to Black-Scholes for a single monitoring date); every
+  Asian variant agrees with a high-precision reference, and the control-variate
+  standard error matches the spread across 300 seeds.
+- Barrier closed forms match discrete Monte Carlo (via the BGK shift) for all
+  four barrier types, calls and puts, with the strike on both sides of the
+  barrier; knock-in + knock-out = vanilla; far barriers recover the vanilla
+  price; invalid barrier setups raise errors.
 - Results are reproducible for a fixed seed, and invalid inputs raise errors.
 
 ## Concepts used
@@ -189,10 +272,15 @@ The test suite checks that:
 - Monte Carlo simulation and standard error
 - Variance reduction: antithetic variates and control variates (with
   optimal coefficient)
+- Greeks: pathwise, likelihood-ratio and finite-difference estimators
+- Newton-Raphson with a bisection safeguard
+- Path-dependent payoffs and discrete vs continuous barrier monitoring
+  (Broadie-Glasserman-Kou correction)
 
 ## Possible extensions
 
-- Price path-dependent options (e.g. an arithmetic Asian option), using the
-  closed-form geometric Asian option as the control variate.
-- Add Greeks (Delta, Vega, Theta) via finite-difference approximation.
-- Add American option pricing using a binomial tree model.
+- American option pricing (binomial tree and Longstaff-Schwartz least-squares
+  Monte Carlo).
+- Stochastic volatility (Heston) with calibration to an implied volatility
+  surface.
+- Quasi-Monte Carlo (Sobol sequences) and a faster simulation core.
