@@ -55,6 +55,36 @@ evaluations per method, seed = 42.
 - Over 300 independent seeds, the reported standard errors matched the
   empirical spread of the estimates, so the error bars are honest.
 
+## Greeks
+
+Analytical Black-Scholes Greeks (`pricer.bs_greeks`) and three Monte Carlo
+estimators (`pricer.monte_carlo_greeks`): **pathwise**, **likelihood ratio**
+and **finite differences with common random numbers**. Each estimate comes
+with a standard error.
+
+European call, S0 = 100, K = 100, T = 1, r = 5%, sigma = 20%, 200,000 paths,
+seed = 42 (reproduce with `python3 examples/greeks_comparison.py`):
+
+| Greek | Analytical | Pathwise | Likelihood ratio | Finite difference |
+|---|---|---|---|---|
+| Delta | 0.6368 | 0.6358 (se 0.0013) | 0.6419 (se 0.0033) | 0.6358 (se 0.0013) |
+| Gamma | 0.0188 | n/a | 0.0196 (se 0.0003) | 0.0187 (se 0.0002) |
+| Vega | 37.524 | 37.683 (se 0.171) | 39.194 (se 0.659) | 37.684 (se 0.171) |
+| Theta | -6.414 | n/a | n/a | -6.424 (se 0.020) |
+| Rho | 53.233 | 53.117 (se 0.106) | n/a | 53.117 (se 0.106) |
+
+**What the comparison shows**
+- Pathwise and finite differences (sharing random numbers) agree closely and
+  have the lowest variance for delta, vega and rho.
+- Pathwise cannot estimate gamma for a vanilla option: the payoff kink makes
+  its second derivative a delta function, so gamma needs the likelihood ratio
+  method or finite differences.
+- The likelihood ratio method needs no payoff smoothness, which is why it
+  matters for discontinuous payoffs, but its standard errors are roughly
+  2.5-4x larger here.
+- Units are raw partial derivatives: vega is per 1.00 of volatility, theta is
+  per year, rho is per 1.00 of rate.
+
 ## Project structure
 
 ```
@@ -63,11 +93,14 @@ options-pricer/
 │   ├── __init__.py          # public API
 │   ├── black_scholes.py     # exact Black-Scholes pricing formula
 │   ├── monte_carlo.py       # baseline, antithetic and control-variate MC
+│   ├── greeks.py            # analytical Black-Scholes Greeks
+│   ├── mc_greeks.py         # pathwise, likelihood-ratio and finite-difference Greeks
 │   ├── payoffs.py           # option payoff functions
 │   └── validation.py        # shared input checks
 ├── tests/                   # pytest suite
 ├── examples/
-│   └── convergence_analysis.py   # generates the convergence plot
+│   ├── convergence_analysis.py   # generates the convergence plot
+│   └── greeks_comparison.py      # analytical vs Monte Carlo Greeks table
 ├── pyproject.toml
 ├── requirements.txt
 └── README.md
@@ -113,6 +146,11 @@ The test suite checks that:
 - Variance reduction holds: control variate SE < antithetic SE < baseline SE.
 - Reported standard errors match the empirical spread of estimates across 1000
   independent seeds, so the error bars are honest.
+- Analytical Greeks match numerical derivatives of the Black-Scholes price on
+  several parameter sets, and satisfy the put-call relations for delta, gamma,
+  vega, theta and rho.
+- Every Monte Carlo Greek from every method lands within 4 standard errors of
+  the analytical value, for both calls and puts.
 - Results are reproducible for a fixed seed, and invalid inputs raise errors.
 
 ## Concepts used
