@@ -305,23 +305,34 @@ any number of threads (tested with 1, 2 and 4). This generator is not NumPy's,
 so fast and NumPy prices agree within Monte Carlo error, not bit for bit.
 
 **Measured speed** (reproduce with `python3 examples/performance_benchmark.py`,
-which prints these tables for your machine; 200,000 paths, best of 5). These
-numbers come from a **single-core** cloud container, so they show the gain from
-fusing the loop but none from multithreading. On a multi-core machine the
-"all threads" column and the thread-scaling table grow with core count.
+which prints these tables for your machine; 200,000 paths, best of 5). Measured
+on a laptop with 20 logical CPUs, using up to 20 Numba threads.
 
-| Product | NumPy | Numba, 1 thread | Speedup |
-|---|---|---|---|
-| Asian call, 50 dates, antithetic + CV | 916,436 paths/s | 1,521,525 paths/s | 1.66x |
-| Down-and-out call, 52 dates, CV | 871,648 paths/s | 1,092,461 paths/s | 1.25x |
+| Product | NumPy | Numba, 1 thread | Numba, all threads | Speedup (1 thread) | Speedup (all threads) |
+|---|---|---|---|---|---|
+| Asian call, 50 dates, antithetic + CV | 583,508 paths/s | 920,051 paths/s | 4,428,645 paths/s | 1.58x | 7.59x |
+| Down-and-out call, 52 dates, CV | 531,044 paths/s | 696,127 paths/s | 4,238,747 paths/s | 1.31x | 7.98x |
 
+Thread scaling (Asian call):
+
+| Threads | Time | Speedup vs 1 thread |
+|---|---|---|
+| 1 | 0.209s | 1.00x |
+| 2 | 0.106s | 1.97x |
+| 4 | 0.054s | 3.89x |
+| 8 | 0.039s | 5.35x |
+| 16 | 0.028s | 7.43x |
+
+- Scaling is close to linear up to 4 threads (3.89x) and flattens beyond that
+  (7.43x at 16 threads). Logical CPUs share physical cores and memory bandwidth,
+  so linear scaling to 20 threads is not expected.
 - At 5,000,000 paths x 50 dates the NumPy version needs a 2.0 GB path matrix
   before temporaries; the Numba kernel keeps 40 MB and prices that Asian option
-  in 3.3 s (standard error 0.0001).
-- Honest scope: single-thread gains are modest because NumPy is already
-  vectorised. The larger wins are memory and multi-core scaling. The American
-  (Longstaff-Schwartz) pricer needs the stored paths for its regressions and is
-  not accelerated.
+  in 0.5 s (9.1 million paths/s, standard error 0.0001).
+- Honest scope: the single-thread gain is modest (1.3-1.6x) because NumPy is
+  already vectorised. The larger wins are multi-core scaling and memory. The
+  American (Longstaff-Schwartz) pricer needs the stored paths for its
+  regressions and is not accelerated.
 
 **Validation.** Fast and NumPy prices agree within Monte Carlo error for all four
 variance-reduction variants, calls and puts, and all four barrier types; standard
