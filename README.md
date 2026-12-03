@@ -1,9 +1,24 @@
-# Options Pricer - Black-Scholes & Monte Carlo with Variance Reduction
+# Options Pricer
 
-A Python project that prices European options two different ways - using the
-exact Black-Scholes formula, and using Monte Carlo simulation - and shows how
-**variance reduction techniques** (antithetic variates and control variates)
-make Monte Carlo estimates more accurate without running more simulations.
+![tests](https://github.com/stutimahajan234/options-pricer/actions/workflows/ci.yml/badge.svg)
+
+A Python library for pricing and analysing options with closed-form formulas and
+Monte Carlo simulation: European, Asian, barrier and American options, Greeks,
+implied volatility, variance reduction, and optional Numba kernels. Every
+estimator is validated against a closed form or an independent method, and
+reported with a standard error.
+
+## Highlights
+
+| Area | Result |
+|---|---|
+| Variance reduction (Asian call) | Geometric-Asian control variate: **1,327x variance reduction** (36x lower standard error); about 500 paths instead of 657,000 for the same precision |
+| Variance reduction (European call) | Antithetic + control variate: **28x** |
+| Implied volatility | Safeguarded Newton solver converged on all 952 test cases (price error below 1e-12), using **5.5x fewer iterations** than bisection |
+| Barrier options | Weekly vs continuous monitoring changes a knock-out price by 5.5%; the Broadie-Glasserman-Kou shift closes the gap |
+| American options | Longstaff-Schwartz Monte Carlo agrees with an exact Bermudan tree on identical exercise dates; the tree reproduces published benchmark puts |
+| Performance | Numba kernels: **7.6x faster than vectorised NumPy** on 20 threads (4.4M paths/s); 5M paths in 0.5 s using 40 MB instead of 2 GB |
+| Testing | 400+ tests, run on every push; estimates are checked against exact values within 4 standard errors, and reported standard errors against the spread across many seeds |
 
 ## What this project does
 
@@ -394,24 +409,28 @@ options-pricer/
    pip install -e ".[dev,fast]"
    ```
 
-3. Run the Monte Carlo comparison (baseline, antithetic, control variate):
-   ```bash
-   python3 -m pricer
-   ```
-
-4. Generate the convergence plot:
-   ```bash
-   python3 examples/convergence_analysis.py
-   ```
-
-5. Run the tests:
+3. Run the tests (the Numba tests are skipped if Numba is not installed):
    ```bash
    pytest
    ```
 
+4. Run the examples (each one prints a table; the plotting scripts also save an image):
+
+   | Command | What it shows |
+   |---|---|
+   | `python3 -m pricer` | Baseline, antithetic and control-variate Monte Carlo vs Black-Scholes |
+   | `python3 examples/convergence_analysis.py` | Convergence plot (`convergence_baseline.png`) |
+   | `python3 examples/greeks_comparison.py` | Analytical vs Monte Carlo Greeks |
+   | `python3 examples/implied_vol_demo.py` | Implied volatility round trip, Newton vs bisection |
+   | `python3 examples/exotics_demo.py` | Asian and barrier options, monitoring comparison |
+   | `python3 examples/variance_analysis.py` | All methods on all products; writes `docs/variance_reduction.png` |
+   | `python3 examples/american_demo.py` | American puts and a dividend call, tree vs Longstaff-Schwartz |
+   | `python3 examples/performance_benchmark.py` | Numba vs NumPy speed, thread scaling, memory (needs Numba) |
+
 ## Testing
 
-The test suite checks that:
+The suite has 400+ tests and runs on every push through GitHub Actions (Python
+3.10-3.12, with and without Numba). It checks that:
 - Black-Scholes matches known reference prices and satisfies put-call parity
   across a grid of parameters.
 - Every Monte Carlo method lands within 4 standard errors of the exact price
@@ -469,6 +488,11 @@ The test suite checks that:
 - Newton-Raphson with a bisection safeguard
 - Path-dependent payoffs and discrete vs continuous barrier monitoring
   (Broadie-Glasserman-Kou correction)
+- Early exercise: binomial trees and Longstaff-Schwartz least-squares Monte Carlo
+- Dividend yield and the Bermudan / American distinction
+- Parallel Monte Carlo with Numba and thread-count-independent random streams
+- Testing statistical code: seeded checks within standard errors, honest error
+  bars across seeds, and known-answer and parity checks
 
 ## Possible extensions
 
